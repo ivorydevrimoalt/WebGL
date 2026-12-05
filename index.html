@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ten-by-Ten Scattered Text Reveal</title>
+  <!-- Load Tailwind CSS for clean, modern layout and responsive styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Base typography and smooth animation styling */
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #ffffff;
+      color: #000000;
+      overflow-x: hidden;
+    }
+
+    /* Individual letter wrapper: starts invisible and displaced via CSS custom properties */
+    .letter {
+      display: inline-block;
+      opacity: 0;
+      transform: translate(var(--start-x, 0px), var(--start-y, 0px)) scale(0.85);
+      transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.85s ease-out;
+      will-change: transform, opacity;
+    }
+
+    /* Active state: fades in and settles cleanly into its resting place */
+    .letter.visible {
+      opacity: 1;
+      transform: translate(0px, 0px) scale(1);
+    }
+
+    /* Group letters per word so words never break mid-word across lines */
+    .word {
+      display: inline-block;
+      white-space: nowrap;
+    }
+
+    /* Preserve spaces properly */
+    .letter.space {
+      width: 0.32em;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#ffffff] text-[#000000] flex items-center justify-center p-6">
+
+  <!-- Pinned to the exact top-left corner with zero margin -->
+  <pre class="fixed top-0 left-0 m-0 z-10 text-sm text-[#000000]">Cannot GET WebGL</pre>
+
+  <!-- Main centered container -->
+  <main class="max-w-4xl w-full text-center">
+    <!-- Target heading where individual character spans are injected -->
+    <h1
+      id="animated-text"
+      aria-label="WebGL had been removing every single updates in this site and so i had decided i wanted YOU to sign my petition to stop WebGL from being a jackass, what you will do you will spam <:WebGLStopRemovingShit:1578752762018271252> or #WebGLStopRemovingShit and if you don't want to spam you can just say #WebGLStopRemovingShit or if you are pope or higher rank just tag yourself #WebGLStopRemovingShit so WebGL can see what is going on, spread the word accross Discord, Twitter, Blusky, so much more, so that WebGL can see more what can happen if he removes important shiet. CLONERIMO NEVER DIES"
+      class="text-lg sm:text-xl md:text-2xl font-bold tracking-tight leading-relaxed text-[#000000] min-h-[4rem]"
+    ></h1>
+  </main>
+
+  <script>
+    // Configuration constants
+    const TEXT_CONTENT = "WebGL had been removing every single updates in this site and so i had decided i wanted YOU to sign my petition to stop WebGL from being a jackass, what you will do you will spam <:WebGLStopRemovingShit:1578752762018271252> or #WebGLStopRemovingShit and if you don't want to spam you can just say #WebGLStopRemovingShit or if you are pope or higher rank just tag yourself #WebGLStopRemovingShit so WebGL can see what is going on, spread the word accross Discord, Twitter, Blusky, so much more, so that WebGL can see more what can happen if he removes important shiet. CLONERIMO NEVER DIES";
+    const INITIAL_DELAY_MS = 3000; // 3-second initial wait
+    const GROUP_SIZE = 10;         // Reveal 10 characters at a time
+    const GROUP_INTERVAL_MS = 50;  // Delay between each batch of 10 letters
+
+    const textContainer = document.getElementById("animated-text");
+
+    /**
+     * Generates a distinct starting X/Y offset for each character index
+     * using golden-angle distribution so every letter has a different origin position.
+     */
+    function getDistinctOffset(index) {
+      const angle = (index * 137.5) * (Math.PI / 180); // Golden angle distribution
+      const distance = 55 + (index % 5) * 18;           // Varied radius (55px to 127px)
+      const x = Math.round(Math.cos(angle) * distance);
+      const y = Math.round(Math.sin(angle) * distance);
+      return { x, y };
+    }
+
+    /**
+     * Builds the letter spans with unique starting positions and schedules
+     * their reveal in batches of 10 after a 3-second wait.
+     */
+    function startAnimation() {
+      textContainer.innerHTML = "";
+      const letterElements = [];
+      let globalCharIndex = 0;
+
+      // Split text into words and whitespace tokens to keep each word's letters grouped together
+      const tokens = TEXT_CONTENT.split(/(\s+)/);
+
+      tokens.forEach((token) => {
+        if (!token) return;
+
+        if (/^\s+$/.test(token)) {
+          // Render spaces outside word wrappers so line wrapping happens naturally between words
+          Array.from(token).forEach(() => {
+            const span = document.createElement("span");
+            span.classList.add("letter", "space");
+            span.innerHTML = "&nbsp;";
+
+            const { x, y } = getDistinctOffset(globalCharIndex++);
+            span.style.setProperty("--start-x", `${x}px`);
+            span.style.setProperty("--start-y", `${y}px`);
+
+            textContainer.appendChild(span);
+            letterElements.push(span);
+          });
+        } else {
+          // Wrap all letters of a single word inside a non-wrapping container
+          const wordWrapper = document.createElement("span");
+          wordWrapper.classList.add("word");
+
+          Array.from(token).forEach((char) => {
+            const span = document.createElement("span");
+            span.classList.add("letter");
+            span.textContent = char;
+
+            // Assign each letter its own distinct scattered offset
+            const { x, y } = getDistinctOffset(globalCharIndex++);
+            span.style.setProperty("--start-x", `${x}px`);
+            span.style.setProperty("--start-y", `${y}px`);
+
+            wordWrapper.appendChild(span);
+            letterElements.push(span);
+          });
+
+          textContainer.appendChild(wordWrapper);
+        }
+      });
+
+      // Wait 3 seconds, then reveal letters in groups of 10
+      setTimeout(() => {
+        const totalGroups = Math.ceil(letterElements.length / GROUP_SIZE);
+
+        for (let groupIndex = 0; groupIndex < totalGroups; groupIndex++) {
+          setTimeout(() => {
+            const start = groupIndex * GROUP_SIZE;
+            const end = start + GROUP_SIZE;
+            const batch = letterElements.slice(start, end);
+
+            batch.forEach((el) => el.classList.add("visible"));
+          }, groupIndex * GROUP_INTERVAL_MS);
+        }
+      }, INITIAL_DELAY_MS);
+    }
+
+    // Initialize on page load
+    window.addEventListener("DOMContentLoaded", startAnimation);
+  </script>
+</body>
+</html>
